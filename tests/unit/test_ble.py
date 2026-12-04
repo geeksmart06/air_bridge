@@ -100,6 +100,7 @@ def test_adverts_ignore_self_and_strangers():
 
     class Dev:
         name = None
+        address = "BBBB-2222"
 
     class Adv:
         rssi = -60
@@ -121,3 +122,28 @@ def test_plain_words():
     )
     assert "permission" in explain(Exception("BLE is unauthorized"))
     assert "can only look" in explain(None, central_only=True)
+
+
+async def test_shortened_name_falls_back_to_reading_info():
+    t, events = make()
+    started = []
+    t._spawn = lambda coro: (started.append(coro), coro.close())
+
+    class Dev:
+        name = None
+        address = "AAAA-1111"
+
+    class Adv:
+        rssi = -70
+        local_name = "abfedcba98"  # cut short by macOS
+        service_uuids = (SERVICE.upper(),)
+
+    t._on_adv(Dev(), Adv())
+    assert events == [] and len(started) == 1  # asked the device who it is
+    t._on_adv(Dev(), Adv())
+    assert len(started) == 1  # not twice while the first attempt is pending
+
+    t._addr_fp["AAAA-1111"] = "fedcba9876543210"  # what INFO told us
+    t._on_adv(Dev(), Adv())
+    (d,) = events
+    assert d.fingerprint == "fedcba9876543210" and d.rssi == -70

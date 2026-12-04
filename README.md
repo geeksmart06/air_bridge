@@ -40,7 +40,7 @@ You need [uv](https://docs.astral.sh/uv/) (`brew install uv`). It installs Pytho
 uv sync           # dependencies + dev tools
 make run          # the app, in its own window
 make run2         # a second copy on the same Mac (Wi-Fi/LAN only: a Mac can't BLE-link to itself)
-make test         # 98 tests
+make test         # 99 tests
 make lint
 make bench        # 1000 messages over loopback
 ```

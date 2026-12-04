@@ -141,6 +141,8 @@ def main(argv: list[str] | None = None) -> None:
     from .bench import add_parser as add_bench
 
     add_bench(sub)
+    scan = sub.add_parser("ble-scan", help="list nearby bluetooth devices (troubleshooting)")
+    scan.add_argument("--seconds", type=float, default=15)
     reset = sub.add_parser("reset", help="delete a profile's data (not its keychain key)")
     reset.add_argument("--profile", default="default")
     args = p.parse_args(argv)
@@ -151,6 +153,10 @@ def main(argv: list[str] | None = None) -> None:
         logging.basicConfig(level=logging.WARNING)
         bench_main(args)
         return
+    if args.cmd == "ble-scan":
+        from .blescan import main as scan_main
+
+        raise SystemExit(scan_main(args.seconds))
     if args.cmd == "reset":
         shutil.rmtree(profile(args.profile).root)
         print(f"profile '{args.profile}' cleared")

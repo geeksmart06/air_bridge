@@ -143,6 +143,8 @@ class Channel:
                         o.sent_notified = True
                         on_sent()
                 if o.final is not None and o.final & AckFlag.DELIVERED:
+                    if on_progress:
+                        on_progress(len(chunks), len(chunks))
                     if on_sent and not o.sent_notified:
                         on_sent()
                     return

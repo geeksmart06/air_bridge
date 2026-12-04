@@ -209,6 +209,9 @@ class BleTransport:
         self._devices: dict[str, tuple[Any, float, int | None]] = {}
         self._names: dict[str, str] = {}  # fp -> callsign (from INFO)
         self._info_pending: set[str] = set()
+        self._addr_fp: dict[str, str] = {}  # BLE address -> fingerprint (from INFO)
+        self._ident_pending: set[str] = set()
+        self._seen_addrs: set[str] = set()
         self._tasks: set[asyncio.Task[Any]] = set()
         self._loop: asyncio.AbstractEventLoop | None = None
 
@@ -267,16 +270,57 @@ class BleTransport:
         await self._scanner.start()
 
     def _on_adv(self, device: Any, adv: Any) -> None:
-        fp = parse_advert_name(getattr(adv, "local_name", None) or device.name)
-        if fp is None or (self._me and fp == self._me.fingerprint):
-            return
+        name = getattr(adv, "local_name", None) or device.name
         rssi = getattr(adv, "rssi", None)
+        addr = str(device.address)
+        if addr not in self._seen_addrs:
+            self._seen_addrs.add(addr)
+            log.info("ble advert from %s name=%r rssi=%s", addr, name, rssi)
+        fp = parse_advert_name(name) or self._addr_fp.get(addr)
+        if fp is None:
+            # macOS shortens a peripheral's advertised name when the packet is full, so
+            # the fingerprint may be cut off. Our service UUID is still there: ask it.
+            uuids = {str(u).lower() for u in (getattr(adv, "service_uuids", None) or [])}
+            if (SERVICE in uuids or (name or "").startswith(NAME_PREFIX)) and (
+                addr not in self._ident_pending
+            ):
+                self._ident_pending.add(addr)
+                self._spawn(self._identify(device, rssi))
+            return
+        if self._me and fp == self._me.fingerprint:
+            return
         self._devices[fp] = (device, time.monotonic(), rssi)
         if self._sink:
             self._sink(Discovered(fp, self._names.get(fp, ""), PeerAddr("ble", fp), rssi))
         if fp not in self._names and fp not in self._info_pending:
             self._info_pending.add(fp)
             self._spawn(self._read_info(fp))
+
+    async def _identify(self, device: Any, rssi: int | None) -> None:
+        """Learn a device's fingerprint (and callsign) by reading INFO over a short link."""
+        from bleak import BleakClient
+
+        addr = str(device.address)
+        try:
+            async with BleakClient(device, timeout=10) as c:
+                raw = bytes(await c.read_gatt_char(INFO)).decode(errors="replace")
+            ver, fp, callsign = [*raw.split("|", 2), "", ""][:3]
+            if ver != "2" or parse_advert_name(NAME_PREFIX + fp) is None:
+                log.info("ble %s: not an airbridge v2 device (%r)", addr, raw[:40])
+                return
+            log.info("ble %s identified as %s (%s)", addr, fp, callsign)
+            self._addr_fp[addr] = fp
+            self._names[fp] = callsign
+            if self._me and fp == self._me.fingerprint:
+                return
+            self._devices[fp] = (device, time.monotonic(), rssi)
+            if self._sink:
+                self._sink(Discovered(fp, callsign, PeerAddr("ble", fp), rssi))
+        except Exception as e:
+            log.info("ble %s: could not identify: %s", addr, e)
+            await asyncio.sleep(15)  # try again on a later advert
+        finally:
+            self._ident_pending.discard(addr)
 
     async def _read_info(self, fp: str) -> None:
         """One short connection to learn their callsign for the radar label."""
