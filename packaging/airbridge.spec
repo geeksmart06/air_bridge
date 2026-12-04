@@ -14,6 +14,8 @@ for pkg in ("bleak", "bless", "webview", "zeroconf", "keyring.backends", "deskto
 
 datas = [(str(SRC / "airbridge" / "ui" / "web"), "airbridge/ui/web")]
 datas += collect_data_files("desktop_notifier")
+if (SRC / "airbridge" / "_commit.txt").exists():  # written by `make build`
+    datas.append((str(SRC / "airbridge" / "_commit.txt"), "airbridge"))
 
 a = Analysis(
     [str(ROOT / "packaging" / "launch.py")],

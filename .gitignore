@@ -8,3 +8,16 @@ dist/
 bench-*.json
 .DS_Store
 .claude/
+src/airbridge/_commit.txt
+
+# per-device data: never commit (each Mac makes its own identity on first run)
+*.db
+*.db-*
+*.sqlite
+*.sqlite3*
+*.log
+logs/
+*.key
+*.pem
+identity.key
+.env

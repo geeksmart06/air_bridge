@@ -36,6 +36,7 @@ SESSION_INFO = b"airbridge/v2/session"
 SAS_INFO = b"airbridge/v2/sas"
 AUTH_LABEL = b"airbridge/v2/auth"
 MAX_NAME = 64
+MAX_VERSION = 48
 
 
 class CryptoError(Exception):
@@ -85,18 +86,22 @@ def _hkdf(secret: bytes, salt: bytes, info: bytes, n: int) -> bytes:
     return HKDF(algorithm=hashes.SHA256(), length=n, salt=salt, info=info).derive(secret)
 
 
-def _hello(tag: int, e_pub: bytes, nonce: bytes, id_pub: bytes, name: str) -> bytes:
-    return bytes([tag]) + e_pub + nonce + id_pub + name.encode()[:MAX_NAME]
+def _hello(tag: int, e_pub: bytes, nonce: bytes, id_pub: bytes, name: str, version: str) -> bytes:
+    # name, then NUL + "version (commit)": older peers just see a longer name.
+    name_b = name.encode()[:MAX_NAME].replace(b"\x00", b"")
+    tail = b"\x00" + version.encode()[:MAX_VERSION] if version else b""
+    return bytes([tag]) + e_pub + nonce + id_pub + name_b + tail
 
 
-def _parse_hello(msg: bytes, tag: int) -> tuple[bytes, bytes, bytes, str]:
+def _parse_hello(msg: bytes, tag: int) -> tuple[bytes, bytes, bytes, str, str]:
     if len(msg) < 81 or msg[0] != tag:
         raise CryptoError("malformed hello")
+    name_b, _, ver_b = msg[81:].partition(b"\x00")
     try:
-        name = msg[81:].decode()
+        name, version = name_b.decode(), ver_b.decode()
     except UnicodeDecodeError as e:
         raise CryptoError("malformed hello name") from e
-    return msg[1:33], msg[33:49], msg[49:81], name
+    return msg[1:33], msg[33:49], msg[49:81], name, version
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +113,7 @@ class HandshakeResult:
     peer_id_pub: bytes
     peer_name: str
     initiator: bool
+    peer_version: str = ""  # "2.0.0a1 (a1b2c3d)"; empty for builds that predate it
 
     def auth_payload(self, me: Identity) -> bytes:
         return me.sign(self._auth_data(self.initiator))
@@ -122,9 +128,10 @@ class HandshakeResult:
 class Handshake:
     """One side of a handshake. Feed it messages in order; it returns what to send next."""
 
-    def __init__(self, me: Identity, name: str, initiator: bool) -> None:
+    def __init__(self, me: Identity, name: str, initiator: bool, version: str = "") -> None:
         self.me = me
         self.name = name
+        self.version = version
         self.initiator = initiator
         self._eph = X25519PrivateKey.generate()
         self._e_pub = self._eph.public_key().public_bytes(RAW, PUB_RAW)
@@ -145,28 +152,28 @@ class Handshake:
         if self.initiator:
             if len(self._m) != 1:
                 raise CryptoError("unexpected handshake message")
-            e_r, _n_r, id_r, name_r = _parse_hello(msg, 0x02)
-            m3 = _hello(0x03, self._e_pub, self._nonce, self.me.public, self.name)
+            e_r, _n_r, id_r, name_r, ver_r = _parse_hello(msg, 0x02)
+            m3 = _hello(0x03, self._e_pub, self._nonce, self.me.public, self.name, self.version)
             self._m += [msg, m3]
-            self._finish(e_r, id_r, name_r)
+            self._finish(e_r, id_r, name_r, ver_r)
             return m3
         if not self._m:
             if len(msg) != 33 or msg[0] != 0x01:
                 raise CryptoError("malformed commit")
             self._commit = msg[1:]
-            m2 = _hello(0x02, self._e_pub, self._nonce, self.me.public, self.name)
+            m2 = _hello(0x02, self._e_pub, self._nonce, self.me.public, self.name, self.version)
             self._m += [msg, m2]
             return m2
         if len(self._m) == 2:
-            e_i, n_i, id_i, name_i = _parse_hello(msg, 0x03)
+            e_i, n_i, id_i, name_i, ver_i = _parse_hello(msg, 0x03)
             if not hmac.compare_digest(hashlib.sha256(e_i + n_i).digest(), self._commit or b""):
                 raise CryptoError("commitment mismatch")
             self._m.append(msg)
-            self._finish(e_i, id_i, name_i)
+            self._finish(e_i, id_i, name_i, ver_i)
             return None
         raise CryptoError("unexpected handshake message")
 
-    def _finish(self, peer_e: bytes, peer_id: bytes, peer_name: str) -> None:
+    def _finish(self, peer_e: bytes, peer_id: bytes, peer_name: str, peer_version: str) -> None:
         try:
             ss = self._eph.exchange(X25519PublicKey.from_public_bytes(peer_e))
         except ValueError as e:  # low-order point
@@ -183,6 +190,7 @@ class Handshake:
             peer_id_pub=peer_id,
             peer_name=peer_name,
             initiator=self.initiator,
+            peer_version=peer_version,
         )
 
 

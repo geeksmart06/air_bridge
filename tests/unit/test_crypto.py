@@ -134,3 +134,18 @@ def test_identity_roundtrip():
     a = Identity.generate()
     b = Identity.from_bytes(a.private_bytes())
     assert a.public == b.public and a.fingerprint == fingerprint(a.public)
+
+
+def test_handshake_carries_versions_and_old_peers_still_work():
+    a, b = Identity.generate(), Identity.generate()
+    hi, hr = Handshake(a, "ann", True, "2.0 (aaaaaaa)"), Handshake(b, "bob", False, "2.0 (bbbbbbb)")
+    m2 = hr.receive(hi.start())
+    hr.receive(hi.receive(m2))
+    assert hi.result.peer_version == "2.0 (bbbbbbb)" and hi.result.peer_name == "bob"
+    assert hr.result.peer_version == "2.0 (aaaaaaa)" and hr.result.peer_name == "ann"
+    assert hi.result.sas == hr.result.sas
+    # a build without the version field: still pairs, version just unknown
+    hi, hr = Handshake(a, "ann", True, "2.0 (aaaaaaa)"), Handshake(b, "bob", False)
+    m2 = hr.receive(hi.start())
+    hr.receive(hi.receive(m2))
+    assert hi.result.peer_version == "" and hi.result.sas == hr.result.sas

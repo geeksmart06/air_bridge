@@ -2,7 +2,7 @@
 name = "airbridge"
 version = "2.0.0a1"
 description = "Offline, encrypted peer-to-peer chat between nearby computers."
-requires-python = ">=3.12"
+requires-python = "==3.12.*"
 dependencies = [
   "bleak>=0.22",
   "bless>=0.3.0",
@@ -50,6 +50,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.uv]
+python-preference = "only-managed"  # never the system / Homebrew Python
 # bless 0.3.0 pins Windows winrt 2.0.0b1 while every bleak >= 1.1.1 needs winrt >= 3.1,
 # so the Windows (py >= 3.12) resolution is impossible today. Lock macOS + Linux only.
 environments = ["sys_platform == 'darwin'", "sys_platform == 'linux'"]

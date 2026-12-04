@@ -48,11 +48,12 @@ class PeerSession:
             ),
             **node.channel_opts,
         )
-        self.hs = Handshake(node.identity, node.callsign, initiator)
+        self.hs = Handshake(node.identity, node.callsign, initiator, node.version)
         self.result: HandshakeResult | None = None
         self.session: Session | None = None
         self.fp: str | None = None
         self.peer_name = ""
+        self.peer_version = ""
         self.state = State.HANDSHAKE
         self.close_reason = ""
         loop = asyncio.get_running_loop()
@@ -240,6 +241,7 @@ class PeerSession:
             self.session = Session(self.result)
             self.fp = fingerprint(self.result.peer_id_pub)
             self.peer_name = self.result.peer_name
+            self.peer_version = self.result.peer_version
             if self.fp == self.node.identity.fingerprint:
                 self._failed.set_result(CryptoError("connected to myself"))
                 return AckFlag.REJECTED

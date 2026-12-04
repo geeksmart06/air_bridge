@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..buildinfo import version_string
 from ..transport.base import RANK, Link, LinkClosed, LocalAdvert, Status, Transport
 from ..transport.manager import TransportManager
 from . import files
@@ -55,8 +56,10 @@ class Node:
         window: int = 16,
         channel_opts: dict[str, Any] | None = None,
         files_dir: Path | None = None,
+        version: str | None = None,
     ) -> None:
         self.identity = identity
+        self.version = version if version is not None else version_string()
         self.files_dir = files_dir or Path(tempfile.mkdtemp(prefix="airbridge-files-"))
         self.storage = storage
         self.callsign = callsign
@@ -152,11 +155,18 @@ class Node:
     def diagnostics(self) -> dict[str, Any]:
         return {
             "me": self.fingerprint,
+            "version": self.version,
             "transports": {
                 k: {"ok": v.ok, "message": v.message} for k, v in self.manager.status.items()
             },
             "links": [
-                {"fp": fp, "transport": s.transport, "mtu": s.link.mtu, "rssi": s.link.rssi}
+                {
+                    "fp": fp,
+                    "transport": s.transport,
+                    "mtu": s.link.mtu,
+                    "rssi": s.link.rssi,
+                    "version": s.peer_version,
+                }
                 for fp, s in self.sessions.items()
             ],
             "outbox": self.storage.outbox_size(),
@@ -247,6 +257,10 @@ class Node:
         self._next_try.pop(s.fp, None)
         self.storage.touch_contact(s.fp, s.transport, s.peer_name or None)
         self.emit("peer_up", fp=s.fp, callsign=s.peer_name, transport=s.transport)
+        if s.peer_version != self.version:
+            theirs = s.peer_version or "an older build"
+            log.warning("version mismatch with %s: %s vs %s", s.fp, self.version, theirs)
+            self.emit("version_mismatch", fp=s.fp, mine=self.version, theirs=theirs)
         self._kick_drain(s.fp)
         return True
 

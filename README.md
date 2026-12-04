@@ -37,10 +37,10 @@ the six digits match on both screens.
 You need [uv](https://docs.astral.sh/uv/) (`brew install uv`). It installs Python 3.12 by itself.
 
 ```bash
-uv sync           # dependencies + dev tools
+make setup        # pinned Python + locked dependencies
 make run          # the app, in its own window
 make run2         # a second copy on the same Mac (Wi-Fi/LAN only: a Mac can't BLE-link to itself)
-make test         # 99 tests
+make test         # 100 tests
 make lint
 make bench        # 1000 messages over loopback
 ```
@@ -49,6 +49,41 @@ make bench        # 1000 messages over loopback
 > (Terminal, iTerm…) has Bluetooth permission. If it doesn't, macOS would kill the
 > process outright. AirBridge checks for this in a throwaway process first, says so in plain words, and carries on over Wi-Fi.
 > The packaged `.app` asks for permission itself.
+
+### Run on a second Mac
+
+Every version is pinned: Python in `.python-version`, every package in `uv.lock`.
+Both Macs get exactly the same environment.
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh   # once, if `uv` is missing
+git clone https://github.com/geeksmart06/air_bridge.git
+cd air_bridge
+make setup        # installs the pinned Python and the exact locked packages
+make run
+```
+
+Update later (on both Macs):
+
+```bash
+git pull && make setup
+```
+
+`make setup` fails instead of drifting if `uv.lock` doesn't match `pyproject.toml`.
+`make doctor` prints the commit, Python and package versions, macOS, chip and
+Bluetooth state; run it on both Macs and compare. If two peers run different
+commits, the app warns about the version mismatch when they connect, and both
+versions are in diagnostics (⌘⇧D).
+
+**Bluetooth from Terminal.** When you run from source, macOS checks Terminal's
+permission, not AirBridge's. Open System Settings → Privacy & Security → Bluetooth
+and turn on Terminal (or iTerm). If it isn't listed, run `make run` once, then
+look again. Quit and reopen Terminal afterwards.
+
+Each Mac creates its own identity key on first run and keeps it in its keychain.
+Messages and contacts live in `~/Library/Application Support/AirBridge/` and logs
+in `~/Library/Logs/AirBridge/`. None of it is in git, and none of it should be
+copied between Macs.
 
 `make run` also works headless: `uv run airbridge run --headless` gives you a text console.
 

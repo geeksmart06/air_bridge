@@ -461,10 +461,11 @@ async function refreshDiag() {
     const ms = (x) => (x == null ? "—" : `${Math.round(x)} ms`);
     const lines = [
       `${pad("device")} ${d.me}   key in ${d.key_store}`,
+      `${pad("version")} ${d.version}`,
       ...Object.entries(d.transports).map(([k, v]) => `${pad(k)} ${v.ok ? "up" : "down"} · ${v.message}`),
       "",
       ...(d.links.length ? d.links.map((l) =>
-        `${pad("link " + nameOf(l.fp))} ${l.transport} · mtu ${l.mtu}${l.rssi != null ? ` · rssi ${l.rssi} dBm` : ""}`)
+        `${pad("link " + nameOf(l.fp))} ${l.transport} · mtu ${l.mtu}${l.rssi != null ? ` · rssi ${l.rssi} dBm` : ""} · ${l.version || "older build"}`)
         : [`${pad("links")} none`]),
       "",
       `${pad("delivery rate")} ${pct(m.delivery_rate)}   (${m.messages_delivered} delivered, ${m.messages_failed} given up on a link)`,
@@ -500,6 +501,9 @@ core.on("peer_up", (d) => {
   state.links[d.fp] = d.transport;
   renderRadar();
   if (state.current === d.fp) renderChatHead();
+});
+core.on("version_mismatch", (d) => {
+  toast(`version mismatch with ${nameOf(d.fp)}: ${d.mine} vs ${d.theirs}. update both with git pull && make setup.`, true);
 });
 core.on("peer_down", (d) => {
   delete state.links[d.fp];
