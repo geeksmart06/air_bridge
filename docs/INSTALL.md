@@ -135,7 +135,7 @@ make test
 **You should see** a row of dots, ending with:
 
 ```
-100 passed in 35.12s
+101 passed in 35.12s
 ```
 
 The time varies. Anything other than `passed` means something is wrong; see [Troubleshooting](TROUBLESHOOTING.md).

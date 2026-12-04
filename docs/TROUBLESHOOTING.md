@@ -17,7 +17,7 @@ tail -50 ~/Library/Logs/AirBridge/default.log
 | `ble ○`, diagnostics say `bluetooth is off` | Bluetooth is off | Turn it on: Control Centre → Bluetooth. `make doctor` should then show `bluetooth on`. |
 | `ble ○`, diagnostics say `macos won't let airbridge use bluetooth when it's started from here` | Terminal has no Bluetooth permission | System Settings → Privacy & Security → Bluetooth → turn on Terminal, then quit and reopen Terminal. See [Install, step 5](INSTALL.md#5-give-terminal-bluetooth-permission). |
 | `ble ○`, diagnostics say `waiting for bluetooth` | macOS is waiting for you to answer a permission prompt | Look for the prompt and click **Allow**. |
-| `ble ●` on both Macs, but no dot on the radar | Macs too far apart, or the other Mac can't be seen over Bluetooth | Move them within a few metres. On one Mac, quit AirBridge, then run `uv run airbridge ble-scan` while the other Mac has AirBridge open. It lists what this Mac hears and flags AirBridge devices. |
+| `ble ●` on both Macs, but no dot on the radar | Macs too far apart, or the other Mac can't be seen over Bluetooth | Move them within a few metres. On one Mac, quit AirBridge, then run `make scan` while the other Mac has AirBridge open. It lists what this Mac hears and flags AirBridge devices. |
 | Only `lan ●` on both, still no dot | The Macs aren't on the same network, or the network blocks device discovery | Connect both to the same Wi-Fi (not a guest network: those often keep devices apart). Hotel, school and office networks often block discovery; use Bluetooth or a phone hotspot instead. |
 | `lan ○` | macOS blocked local network access | System Settings → Privacy & Security → Local Network → turn on Terminal. |
 | The dot appears, but messages stay at `·` | The link fails after discovery | Check the log (above). Make sure both Macs run the same commit (`make doctor`). |
@@ -37,13 +37,14 @@ tail -50 ~/Library/Logs/AirBridge/default.log
 | `make setup` fails: ``error: The lockfile at `uv.lock` needs to be updated, but `--locked` was provided.`` | `pyproject.toml` was changed without updating `uv.lock`. `make setup` uses `uv sync --locked`, which stops instead of installing different versions. (`uv sync --frozen` would skip that check, which is why the project doesn't use it.) | If you didn't mean to change anything: `git checkout pyproject.toml uv.lock`, then `make setup`. If you changed dependencies on purpose: `uv lock`, commit both files, push, then `git pull && make setup` on the other Mac. |
 | `make: uv: No such file or directory`, or `uv missing` | uv isn't installed, or Terminal hasn't picked it up | `curl -LsSf https://astral.sh/uv/install.sh \| sh`, then quit and reopen Terminal. |
 | `make: command not found`, or `xcrun: error` | Xcode Command Line Tools are missing | `xcode-select --install` |
+| `ModuleNotFoundError: No module named 'airbridge'` from a `uv run airbridge …` command | macOS or iCloud (for a project on the Desktop or in Documents) marked one of uv's install files as hidden, and Python skips hidden ones | Use the `make` commands (`make run`, `make scan`, …), which don't depend on that file, or put `PYTHONPATH=src` in front of the `uv run` command. `make setup` also un-hides the file. Keeping the project outside iCloud-synced folders (for example `~/air_bridge`) avoids it. |
 | Wrong Python: `make doctor` doesn't say `python 3.12.16 (…/.venv/bin/python)` | Another environment is active (conda, pyenv, an activated venv), or setup didn't finish | Run `conda deactivate` or `deactivate` if either applies, then `make setup`. Always start AirBridge with `make run` (or `uv run …`), not with a bare `python`. The project only uses uv's own Python, never the system one. |
 
 ## The window
 
 | symptom | cause | fix |
 |---|---|---|
-| The window opens but stays blank | The page failed to load inside the window | Quit, then run `uv run --locked airbridge run --no-window`. It prints `open http://127.0.0.1:…`; open that exact address in Safari. If the page works there, the problem is the window component: send the log (above). Use `127.0.0.1` as printed, not `localhost`: AirBridge only accepts `127.0.0.1`. |
+| The window opens but stays blank | The page failed to load inside the window | Quit, then run `PYTHONPATH=src uv run --locked airbridge run --no-window`. It prints `open http://127.0.0.1:…`; open that exact address in Safari. If the page works there, the problem is the window component: send the log (above). Use `127.0.0.1` as printed, not `localhost`: AirBridge only accepts `127.0.0.1`. |
 | The callsign screen comes back every time | Each profile has its own data; you may be starting a different profile | Use plain `make run`. `make run2` uses a separate profile, `b`. |
 | A copied `AirBridge.app` says it's **damaged** | It was built on another Mac and isn't signed by a registered developer | Move it to `/Applications`, then run `xattr -cr /Applications/AirBridge.app` and `codesign --force --deep --sign - /Applications/AirBridge.app`. If `codesign` says `resource fork … not allowed`, copy it with `ditto --norsrc --noextattr` first. |
 | A keychain prompt: `AirBridge wants to access key "airbridge.default"` | The app's signature changed, for example after re-signing or rebuilding | Enter your Mac login password and click **Always Allow**. Don't click Deny. |
@@ -67,7 +68,7 @@ Then `make run`. AirBridge finds your existing identity in the keychain and your
 3. Delete the messages, contacts and received files:
 
 ```bash
-uv run airbridge reset --profile default
+PYTHONPATH=src uv run airbridge reset --profile default
 ```
 
 **You should see** `profile 'default' cleared`.

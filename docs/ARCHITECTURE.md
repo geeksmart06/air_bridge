@@ -59,9 +59,9 @@ transmission to the *delivered* ACK (decrypted, verified and stored on the other
 
 ```bash
 # on computer B
-uv run airbridge bench --serve --transport ble          # prints its fingerprint
+PYTHONPATH=src uv run airbridge bench --serve --transport ble          # prints its fingerprint
 # on computer A
-uv run airbridge bench --transport ble --peer <fingerprint prefix>
+PYTHONPATH=src uv run airbridge bench --transport ble --peer <fingerprint prefix>
 ```
 
 `--serve` accepts any pairing while it runs, so only run it while benchmarking.
@@ -107,5 +107,5 @@ and [Departure Mono](https://github.com/rektdeckard/departure-mono). Their licen
 | `make bench` | 1000 messages over the in-memory loopback radio |
 | `make build` | `dist/AirBridge.app` with PyInstaller (ad-hoc signed; another Mac will call it "damaged" until re-signed, see [TROUBLESHOOTING](TROUBLESHOOTING.md)) |
 | `make clean` | delete build output and caches |
-| `uv run airbridge run --headless` | text console instead of a window |
-| `uv run airbridge ble-scan` | list every Bluetooth device this Mac hears and flag AirBridge ones |
+| `PYTHONPATH=src uv run airbridge run --headless` | text console instead of a window |
+| `make scan` | list every Bluetooth device this Mac hears and flag AirBridge ones |

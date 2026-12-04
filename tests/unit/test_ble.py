@@ -147,3 +147,29 @@ async def test_shortened_name_falls_back_to_reading_info():
     t._on_adv(Dev(), Adv())
     (d,) = events
     assert d.fingerprint == "fedcba9876543210" and d.rssi == -70
+
+
+async def test_advert_keeps_the_service_uuid(monkeypatch):
+    """bless drops service UUIDs from long-named adverts by default; peers filter on it."""
+    import bless
+
+    started = {}
+
+    class FakeServer:
+        def __init__(self, name, loop):
+            self.name = name
+
+        async def add_new_service(self, *_):
+            pass
+
+        async def add_new_characteristic(self, *_):
+            pass
+
+        async def start(self, **kw):
+            started.update(kw)
+
+    monkeypatch.setattr(bless, "BlessServer", FakeServer)
+    t = BleTransport()
+    t._loop = asyncio.get_running_loop()
+    await t._start_server(LocalAdvert("fedcba9876543210", "ann"))
+    assert started.get("prioritize_local_name") is False

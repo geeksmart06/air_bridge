@@ -414,7 +414,10 @@ class BleTransport:
         )
         await server.add_new_characteristic(SERVICE, TX, Prop.notify, None, Perm.readable)
         await server.add_new_characteristic(SERVICE, INFO, Prop.read, None, Perm.readable)
-        await server.start()
+        # bless drops the service UUID from the advert when the name is > 10 chars unless
+        # told otherwise. Peers scan for that UUID, so it must stay; a name macOS cuts
+        # short is handled by _identify (read INFO over a short connection).
+        await server.start(prioritize_local_name=False)
         self._server = server
 
     def _on_read(self, characteristic: Any, **_: Any) -> bytearray:
