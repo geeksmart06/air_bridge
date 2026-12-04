@@ -1,0 +1,30 @@
+{
+  "transport": "loopback (loss 0%, mtu 185, latency 1,5 ms)",
+  "n": 1000,
+  "delivered": 1000,
+  "delivery_rate": 1.0,
+  "elapsed_s": 0.514,
+  "throughput_kib_s": 4085.4,
+  "msgs_per_s": 1945.4,
+  "latency_ms": {
+    "avg": 7.1,
+    "p50": 6.9,
+    "p95": 10.7,
+    "p99": 12.8
+  },
+  "end_to_end_ms": {
+    "p50": 239.6,
+    "p95": 435.6
+  },
+  "retries": 0,
+  "retries_per_msg": 0.0,
+  "chunks_resent": 0,
+  "link_give_ups": 0,
+  "payload_bytes": {
+    "total": 2150453,
+    "min": 17,
+    "max": 31846
+  },
+  "seed": 1,
+  "host": "Darwin arm64 \u00b7 python 3.12.16"
+}

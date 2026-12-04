@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>airbridge</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div id="grain" aria-hidden="true"></div>
+
+<!-- first launch -->
+<section id="onboard" class="screen" aria-label="pick a callsign">
+  <p class="meta corner tl">airbridge <span class="dim">/ v2</span></p>
+  <div class="onboard-body">
+    <h1 class="serif huge">your callsign</h1>
+    <div class="line-input" data-for="callsign-input">
+      <span class="prompt">&gt;</span><span class="echo"></span>
+      <input id="callsign-input" maxlength="24" autocomplete="off" spellcheck="false"
+             aria-label="callsign">
+    </div>
+    <p class="meta dim">this is how nearby people will see you. enter ↵</p>
+  </div>
+</section>
+
+<!-- discovery -->
+<section id="radar" class="screen" aria-label="nearby devices">
+  <canvas id="radar-canvas"></canvas>
+  <p class="meta corner tl">airbridge <span class="dim">·</span> <span id="me-callsign"></span></p>
+  <p class="meta corner tr" id="links-status"></p>
+  <div class="corner bl">
+    <ul id="contact-list" class="meta" aria-label="paired devices"></ul>
+    <p class="meta dim" id="radar-hint">listening…</p>
+  </div>
+  <p class="meta corner br dim"><span id="signal-count">0 signals</span> · ⌘, settings</p>
+</section>
+
+<!-- pairing -->
+<section id="pair" class="screen" aria-label="pairing">
+  <p class="meta corner tl">pairing with <span id="pair-name" class="paper"></span></p>
+  <div class="pair-body">
+    <div id="pair-code" class="serif code" aria-live="polite"></div>
+    <p id="pair-question" class="pair-question">
+      <span class="meta">match?</span>
+      <button class="word" id="pair-yes">[yes]</button>
+      <button class="word" id="pair-no">[no]</button>
+    </p>
+    <p id="pair-note" class="meta dim"></p>
+  </div>
+  <p class="meta corner bl dim">the same six digits must show on both screens. esc to cancel</p>
+</section>
+
+<!-- chat -->
+<section id="chat" class="screen" aria-label="conversation">
+  <header class="chat-head">
+    <button class="meta back word dim" id="chat-back">← radar</button>
+    <h2 class="serif big" id="chat-name"></h2>
+    <p class="meta dim" id="chat-meta"></p>
+  </header>
+  <div class="wave-row">
+    <canvas id="wave-canvas" height="40"></canvas>
+    <span class="meta" id="wave-label">no link</span>
+  </div>
+  <ol id="log" aria-live="polite"></ol>
+  <div class="chat-foot">
+    <div class="line-input chat-input" data-for="chat-input">
+      <span class="prompt">&gt;</span><span class="echo"></span>
+      <input id="chat-input" autocomplete="off" spellcheck="false" aria-label="message">
+    </div>
+    <p class="meta dim foot-hint">enter sends · drop a file or ⌘O · up to 8 mb</p>
+    <input type="file" id="file-pick" multiple hidden>
+  </div>
+</section>
+
+<!-- settings -->
+<section id="settings" class="overlay" aria-label="settings" hidden>
+  <header class="overlay-head">
+    <h2 class="serif big">settings</h2>
+    <button class="word meta dim" data-close>esc</button>
+  </header>
+  <dl class="rows">
+    <dt class="meta dim">callsign</dt>
+    <dd><div class="line-input" data-for="settings-callsign">
+      <span class="echo"></span><input id="settings-callsign" maxlength="24" spellcheck="false"
+        aria-label="callsign"></div></dd>
+    <dt class="meta dim">theme</dt>
+    <dd class="meta"><button class="word" data-theme-set="dark">[dark]</button>
+      <button class="word" data-theme-set="light">[light]</button></dd>
+    <dt class="meta dim">paired</dt>
+    <dd><ul id="forget-list" class="meta"></ul></dd>
+    <dt class="meta dim">history</dt>
+    <dd class="meta"><button class="word" id="export-history">[export]</button>
+      <button class="word danger" id="clear-history">[clear]</button></dd>
+    <dt class="meta dim">this device</dt>
+    <dd class="meta dim" id="me-fp"></dd>
+  </dl>
+</section>
+
+<!-- diagnostics: ⌘⇧D -->
+<section id="diag" class="overlay" aria-label="diagnostics" hidden>
+  <header class="overlay-head">
+    <h2 class="serif big">diagnostics</h2>
+    <button class="word meta dim" data-close>esc</button>
+  </header>
+  <pre id="diag-body" class="meta"></pre>
+</section>
+
+<p id="toast" class="meta" role="status"></p>
+</body>
+</html>
