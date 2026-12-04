@@ -233,17 +233,24 @@ class BleTransport:
                 await scan
             self.can_scan = True
         except Exception as e:
+            log.warning("ble scanner failed: %r", e)
             sink(Status("ble", False, explain(e)))
             return  # radio off / no permission: nothing else will work either
         try:
             await self._start_server(me)
             self.can_advertise = True
         except Exception as e:
-            log.info("ble peripheral unavailable: %s", e)
+            log.warning("ble peripheral unavailable: %r", e)
         if self.can_advertise:
             sink(Status("ble", True, "scanning and visible over bluetooth"))
         else:
             sink(Status("ble", True, explain(None, central_only=True)))
+        log.info(
+            "ble up: scanning=%s advertising=%s as %r",
+            self.can_scan,
+            self.can_advertise,
+            advert_name(me.fingerprint),
+        )
         self._spawn(self._sweep())
 
     async def stop(self) -> None:
@@ -360,6 +367,7 @@ class BleTransport:
 
         entry = self._devices.get(addr.key)
         if entry is None:
+            log.info("ble connect %s: not in range", addr.key)
             raise LinkClosed("not in bluetooth range")
         device, _, rssi = entry
         link: CentralLink | None = None
@@ -369,7 +377,12 @@ class BleTransport:
                 link.on_disconnect(client)
 
         client = BleakClient(device, disconnected_callback=gone, timeout=15)
-        await client.connect()
+        log.info("ble connect %s (%s, rssi %s)…", addr.key, device.address, rssi)
+        try:
+            await client.connect()
+        except Exception as e:
+            log.warning("ble connect %s failed: %r", addr.key, e)
+            raise
         att = getattr(client, "mtu_size", None) or DEFAULT_ATT_MTU
         if sys.platform == "linux" and att <= 23:
             with contextlib.suppress(Exception):  # BlueZ negotiates lazily
@@ -380,7 +393,9 @@ class BleTransport:
             await link.open()
         except Exception as e:
             await link.close()
+            log.warning("ble open %s failed: %r", addr.key, e)
             raise LinkClosed(f"bluetooth link failed: {e}") from e
+        log.info("ble linked to %s as central, att mtu %s", addr.key, att)
         return link
 
     # peripheral --------------------------------------------------------------
@@ -424,6 +439,7 @@ class BleTransport:
             if a:
                 a._mark_closed()  # replaced by the new central
             self.active = PeripheralLink(self, mtu)
+            log.info("ble central connected to us, mtu %s", mtu)
             if self._sink:
                 self._sink(Incoming(self.active))
             return

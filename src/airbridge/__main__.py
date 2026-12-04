@@ -6,7 +6,10 @@ import argparse
 import asyncio
 import contextlib
 import logging
+import os
 import shutil
+import sys
+from pathlib import Path
 
 from . import __version__
 from .config import profile
@@ -126,6 +129,33 @@ async def headless(args: argparse.Namespace) -> None:
         store.close()
 
 
+def _log_to_file(profile_name: str, fmt: str) -> None:
+    """Keep an INFO log in ~/Library/Logs/AirBridge (or the platform's log dir) for support."""
+    from logging.handlers import RotatingFileHandler
+
+    from platformdirs import user_log_dir
+
+    try:
+        d = Path(user_log_dir("AirBridge", appauthor=False))
+        d.mkdir(parents=True, exist_ok=True)
+        h = RotatingFileHandler(d / f"{profile_name}.log", maxBytes=2_000_000, backupCount=2)
+    except OSError:
+        return
+    h.setFormatter(logging.Formatter(fmt))
+    h.setLevel(logging.INFO)
+    root = logging.getLogger()
+    root.addHandler(h)
+    root.setLevel(min(root.level, logging.INFO))
+    for h0 in root.handlers:
+        if h0 is not h and h0.level == logging.NOTSET:
+            h0.setLevel(
+                logging.INFO if "-v" in sys.argv or "--verbose" in sys.argv else logging.WARNING
+            )
+    for noisy in ("bleak", "bless", "websockets", "zeroconf", "asyncio"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    logging.getLogger("airbridge").info("airbridge %s starting, pid %s", sys.platform, os.getpid())
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="airbridge")
     p.add_argument("--version", action="version", version=__version__)
@@ -164,10 +194,9 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd != "run":
         p.print_help()
         return
-    logging.basicConfig(
-        level=logging.INFO if args.verbose else logging.WARNING,
-        format="%(asctime)s %(name)s %(message)s",
-    )
+    fmt = "%(asctime)s %(name)s %(message)s"
+    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format=fmt)
+    _log_to_file(args.profile, fmt)
     if args.headless:
         with contextlib.suppress(KeyboardInterrupt):
             asyncio.run(headless(args))
